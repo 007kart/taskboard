@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -9,6 +9,7 @@ import {
   useSensors,
   type DragEndEvent,
   type DragStartEvent,
+  type KeyboardCoordinateGetter,
 } from "@dnd-kit/core";
 import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { COLUMN_IDS, type ColumnId, type Task } from "../types";
@@ -40,9 +41,25 @@ export function Board({ onAdd, onEdit }: Props) {
   const [activeId, setActiveId] = useState<string | null>(null);
   const today = todayISO();
 
+  // Left/Right jump to the neighbouring column (the stock sortable getter can
+  // get stuck on the current column), Up/Down reorder within the list.
+  const keyboardCoordinates = useCallback<KeyboardCoordinateGetter>((event, args) => {
+    if (event.code === "ArrowLeft" || event.code === "ArrowRight") {
+      event.preventDefault();
+      const { active, droppableRects } = args.context;
+      const current = active ? findColumn(board.columns, String(active.id)) : null;
+      if (!current) return undefined;
+      const step = event.code === "ArrowRight" ? 1 : -1;
+      const target = COLUMN_IDS[COLUMN_IDS.indexOf(current) + step];
+      const rect = target ? droppableRects.get(target) : undefined;
+      return rect ? { x: rect.left, y: rect.top } : undefined;
+    }
+    return sortableKeyboardCoordinates(event, args);
+  }, [board.columns]);
+
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+    useSensor(KeyboardSensor, { coordinateGetter: keyboardCoordinates }),
   );
 
   const activeTask = activeId ? board.tasks[activeId] : undefined;
