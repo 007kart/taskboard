@@ -1,6 +1,6 @@
 # TaskBoard
 
-A Kanban task manager built with React, TypeScript and Redux Toolkit. Tasks live in three columns (To Do, In Progress, Done), can be dragged between and within columns with a mouse, touch or the keyboard, and are saved in the browser's `localStorage`, so there is no backend to run.
+A Kanban task manager built with React, TypeScript and Redux Toolkit. Tasks live in three columns (To Do, In Progress, Done), can be dragged between and within columns with a mouse or the keyboard, and are saved in the browser's `localStorage`, so there is no backend to run.
 
 ![TaskBoard with sample tasks](docs/board.png)
 
@@ -13,7 +13,7 @@ A Kanban task manager built with React, TypeScript and Redux Toolkit. Tasks live
 - **Overdue highlighting** for tasks past their due date that are not in Done.
 - **Saved automatically** in `localStorage`. On first visit a small sample board is loaded.
 - **Error handling**: corrupt saved data is rejected with a visible message instead of crashing the app, and a failed save (for example private browsing or a full quota) shows a warning.
-- **Accessible and responsive**: labelled form fields, `aria-invalid` and error text, focus moved into the dialog and back to the first invalid field, Escape closes the dialog, visible focus rings, columns stack on small screens.
+- **Accessible and responsive**: labelled form fields, `aria-invalid` and error text, focus moves into the dialog and to the first invalid field on submit, Escape closes the dialog, visible focus rings, columns stack on small screens.
 
 | Filtering | Editing a task | Mobile |
 | --- | --- | --- |
