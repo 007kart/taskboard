@@ -16,9 +16,7 @@ export default defineConfig({
     {
       name: "chrome",
       // Locally use the installed Chrome; CI installs Playwright's Chromium.
-      use: isCI
-        ? { ...devices["Desktop Chrome"] }
-        : { ...devices["Desktop Chrome"], channel: "chrome" },
+      use: isCI ? { ...devices["Desktop Chrome"] } : { ...devices["Desktop Chrome"], channel: "chrome" },
     },
   ],
   webServer: {

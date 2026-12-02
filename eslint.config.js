@@ -1,19 +1,23 @@
 import js from "@eslint/js";
 import globals from "globals";
 import reactHooks from "eslint-plugin-react-hooks";
-import tseslint from "typescript-eslint";
 
-export default tseslint.config(
+export default [
   { ignores: ["dist", "coverage", "playwright-report", "test-results"] },
   js.configs.recommended,
-  ...tseslint.configs.recommended,
-  { files: ["**/*.{js,mjs}"], languageOptions: { globals: globals.node } },
+  reactHooks.configs.flat.recommended,
   {
-    files: ["**/*.{ts,tsx}"],
-    languageOptions: { globals: { ...globals.browser, ...globals.node } },
-    plugins: { "react-hooks": reactHooks },
+    files: ["**/*.{js,jsx,mjs}"],
+    languageOptions: {
+      ecmaVersion: "latest",
+      sourceType: "module",
+      globals: { ...globals.browser, ...globals.node },
+      parserOptions: { ecmaFeatures: { jsx: true } },
+    },
     rules: {
-      ...reactHooks.configs.recommended.rules,
+      // Components are used as <Component /> in JSX, which core ESLint doesn't count as a use,
+      // so names that start with a capital letter are exempt (same setting as Vite's React template).
+      "no-unused-vars": ["error", { varsIgnorePattern: "^[A-Z_]" }],
     },
   },
-);
+];
