@@ -1,4 +1,5 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { writeFileSync } from "node:fs";
+import { expect, test } from "@playwright/test";
 
 const emptyBoard = {
   tasks: {},
@@ -16,9 +17,9 @@ test.beforeEach(async ({ page }) => {
   await page.goto("./");
 });
 
-const column = (page: Page, name: string) => page.getByRole("region", { name: new RegExp(`^${name}`) });
+const column = (page, name) => page.getByRole("region", { name: new RegExp(`^${name}`) });
 
-async function addTask(page: Page, title: string, opts: { priority?: string; labels?: string; due?: string } = {}) {
+async function addTask(page, title, opts = {}) {
   await page.getByRole("button", { name: "New task" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Title").fill(title);
@@ -29,7 +30,7 @@ async function addTask(page: Page, title: string, opts: { priority?: string; lab
   await expect(page.getByRole("dialog")).toBeHidden();
 }
 
-async function dragTo(page: Page, handle: Locator, target: Locator) {
+async function dragTo(page, handle, target) {
   const from = await handle.boundingBox();
   const to = await target.boundingBox();
   if (!from || !to) throw new Error("Cannot find drag source or target");
@@ -84,7 +85,7 @@ test("drag and drop moves a card between columns and reorders within a column", 
   await addTask(page, "Third");
 
   const todo = column(page, "To Do");
-  const titlesIn = (col: Locator) => col.getByRole("heading", { level: 3 }).allTextContents();
+  const titlesIn = (col) => col.getByRole("heading", { level: 3 }).allTextContents();
   expect(await titlesIn(todo)).toEqual(["First", "Second", "Third"]);
 
   // Between columns: drop on the empty Done column.
@@ -161,4 +162,77 @@ test("first visit shows the sample board", async ({ page }) => {
   await page.reload();
   await expect(page.getByRole("article")).toHaveCount(5);
   await expect(page.getByText(/^Overdue:/).first()).toBeVisible();
+});
+
+test("delete can be undone and survives a reload", async ({ page }) => {
+  await addTask(page, "Keep me");
+  await addTask(page, "Other");
+  await page.getByRole("button", { name: 'Delete "Keep me"' }).click();
+  await page.getByRole("button", { name: 'Confirm delete "Keep me"' }).click();
+  await expect(page.getByRole("article", { name: "Keep me" })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  const titles = page.getByRole("article").getByRole("heading", { level: 3 });
+  await expect(titles).toHaveText(["Keep me", "Other"]);
+
+  await page.reload();
+  await expect(titles).toHaveText(["Keep me", "Other"]);
+});
+
+test("checklist items can be ticked and the progress is saved", async ({ page }) => {
+  await page.getByRole("button", { name: "New task" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Title").fill("Release");
+  await dialog.getByLabel("Checklist").fill("Tag version\nWrite notes\nPublish");
+  await dialog.getByRole("button", { name: "Add task", exact: true }).click();
+
+  const card = page.getByRole("article", { name: "Release" });
+  await expect(card.getByText("0/3")).toBeVisible();
+  await card.getByRole("checkbox", { name: "Tag version" }).check();
+  await card.getByRole("checkbox", { name: "Write notes" }).check();
+  await expect(card.getByText("2/3")).toBeVisible();
+
+  await page.reload();
+  await expect(card.getByRole("checkbox", { name: "Tag version" })).toBeChecked();
+  await expect(card.getByRole("checkbox", { name: "Publish" })).not.toBeChecked();
+  await expect(card.getByText("2/3")).toBeVisible();
+});
+
+test("keyboard shortcuts open the form and focus search", async ({ page }) => {
+  await page.keyboard.press("/");
+  await expect(page.getByLabel("Search")).toBeFocused();
+  await page.getByLabel("Search").blur();
+  await page.keyboard.press("n");
+  await expect(page.getByRole("dialog", { name: /New task/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+});
+
+test("exports the board and imports it back", async ({ page }, testInfo) => {
+  await addTask(page, "Portable task", { priority: "high" });
+
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export" }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/^taskboard-\d{4}-\d{2}-\d{2}\.json$/);
+  const file = testInfo.outputPath("backup.json");
+  await download.saveAs(file);
+
+  // Wipe the board, then restore it from the file.
+  await page.getByRole("button", { name: 'Delete "Portable task"' }).click();
+  await page.getByRole("button", { name: 'Confirm delete "Portable task"' }).click();
+  await expect(page.getByRole("article")).toHaveCount(0);
+
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByLabel("Import board file").setInputFiles(file);
+  await expect(page.getByRole("article", { name: "Portable task" })).toBeVisible();
+});
+
+test("rejects an invalid import file without changing the board", async ({ page }, testInfo) => {
+  await addTask(page, "Stay put");
+  const bad = testInfo.outputPath("bad.json");
+  writeFileSync(bad, '{"tasks": 1}');
+  await page.getByLabel("Import board file").setInputFiles(bad);
+  await expect(page.getByRole("alert")).toContainText("Import failed");
+  await expect(page.getByRole("article", { name: "Stay put" })).toBeVisible();
 });

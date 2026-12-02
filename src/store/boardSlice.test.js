@@ -1,11 +1,20 @@
 import { describe, expect, it } from "vitest";
-import reducer, { addTask, deleteTask, emptyBoard, moveTask, updateTask } from "./boardSlice";
+import reducer, {
+  addTask,
+  deleteTask,
+  emptyBoard,
+  moveTask,
+  replaceBoard,
+  restoreTasks,
+  toggleChecklistItem,
+  updateTask,
+} from "./boardSlice";
 import { makeBoard, makeTask } from "../test/helpers";
 
 const input = {
   title: "Write tests",
   description: "Cover the reducers",
-  priority: "high" as const,
+  priority: "high",
   dueDate: "2026-12-31",
   labels: ["qa"],
 };
@@ -93,5 +102,49 @@ describe("boardSlice", () => {
       const before = board();
       expect(reducer(before, moveTask({ id: "nope", toColumn: "done", beforeId: null }))).toEqual(before);
     });
+  });
+
+  it("defaults a new task to an empty checklist", () => {
+    const state = reducer(emptyBoard(), addTask(input));
+    expect(state.tasks[state.columns.todo[0]].checklist).toEqual([]);
+  });
+
+  it("toggles a checklist item and ignores unknown ids", () => {
+    const task = makeTask({ id: "1", checklist: [{ id: "c", text: "Step", done: false }] });
+    const board = makeBoard({ todo: [task] });
+    const once = reducer(board, toggleChecklistItem({ taskId: "1", itemId: "c" }));
+    expect(once.tasks["1"].checklist[0].done).toBe(true);
+    const twice = reducer(once, toggleChecklistItem({ taskId: "1", itemId: "c" }));
+    expect(twice.tasks["1"].checklist[0].done).toBe(false);
+    expect(reducer(board, toggleChecklistItem({ taskId: "1", itemId: "nope" }))).toEqual(board);
+    expect(reducer(board, toggleChecklistItem({ taskId: "nope", itemId: "c" }))).toEqual(board);
+  });
+
+  it("restores deleted tasks to their original positions", () => {
+    const a = makeTask({ id: "a" });
+    const b = makeTask({ id: "b" });
+    const c = makeTask({ id: "c" });
+    const start = makeBoard({ todo: [a, b, c] });
+    const afterDelete = reducer(reducer(start, deleteTask("a")), deleteTask("c"));
+    expect(afterDelete.columns.todo).toEqual(["b"]);
+    const restored = reducer(
+      afterDelete,
+      restoreTasks([
+        { task: c, column: "todo", index: 2 },
+        { task: a, column: "todo", index: 0 },
+      ]),
+    );
+    expect(restored).toEqual(start);
+  });
+
+  it("does not duplicate a task that already exists when restoring", () => {
+    const a = makeTask({ id: "a" });
+    const board = makeBoard({ todo: [a] });
+    expect(reducer(board, restoreTasks([{ task: a, column: "todo", index: 0 }]))).toEqual(board);
+  });
+
+  it("replaces the whole board", () => {
+    const next = makeBoard({ done: [makeTask({ id: "z" })] });
+    expect(reducer(makeBoard({ todo: [makeTask({ id: "1" })] }), replaceBoard(next))).toEqual(next);
   });
 });

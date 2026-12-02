@@ -1,27 +1,24 @@
 import { describe, expect, it, vi } from "vitest";
-import {
-  CORRUPT_MESSAGE,
-  STORAGE_KEY,
-  loadBoard,
-  parseBoard,
-  sampleBoard,
-  saveBoard,
-} from "./persistence";
+import { CORRUPT_MESSAGE, STORAGE_KEY, loadBoard, parseBoard, sampleBoard, saveBoard } from "./persistence";
 import { makePersistentStore } from "./index";
 import { addTask } from "./boardSlice";
 import { makeBoard, makeTask } from "../test/helpers";
 
 class MemoryStorage {
-  data = new Map<string, string>();
-  getItem(key: string) {
+  data = new Map();
+  getItem(key) {
     return this.data.get(key) ?? null;
   }
-  setItem(key: string, value: string) {
+  setItem(key, value) {
     this.data.set(key, value);
   }
 }
 
-const valid = () => makeBoard({ todo: [makeTask({ id: "a", labels: ["x"], dueDate: "2026-03-04" })], done: [makeTask({ id: "b" })] });
+const valid = () =>
+  makeBoard({
+    todo: [makeTask({ id: "a", labels: ["x"], dueDate: "2026-03-04" })],
+    done: [makeTask({ id: "b" })],
+  });
 
 describe("parseBoard", () => {
   it("accepts a consistent board", () => {
@@ -32,11 +29,29 @@ describe("parseBoard", () => {
     ["null", null],
     ["an array", []],
     ["missing columns", { tasks: {} }],
-    ["a task with an empty title", { ...valid(), tasks: { a: makeTask({ id: "a", title: " " }), b: makeTask({ id: "b" }) } }],
-    ["a task with a bad priority", { ...valid(), tasks: { a: { ...makeTask({ id: "a" }), priority: "urgent" }, b: makeTask({ id: "b" }) } }],
-    ["a task with an impossible date", { ...valid(), tasks: { a: makeTask({ id: "a", dueDate: "2026-02-30" }), b: makeTask({ id: "b" }) } }],
-    ["a task id that differs from its key", { ...valid(), tasks: { a: makeTask({ id: "zzz" }), b: makeTask({ id: "b" }) } }],
-    ["a column id with no task", { ...valid(), columns: { todo: ["a", "ghost"], in_progress: [], done: ["b"] } }],
+    [
+      "a task with an empty title",
+      { ...valid(), tasks: { a: makeTask({ id: "a", title: " " }), b: makeTask({ id: "b" }) } },
+    ],
+    [
+      "a task with a bad priority",
+      {
+        ...valid(),
+        tasks: { a: { ...makeTask({ id: "a" }), priority: "urgent" }, b: makeTask({ id: "b" }) },
+      },
+    ],
+    [
+      "a task with an impossible date",
+      { ...valid(), tasks: { a: makeTask({ id: "a", dueDate: "2026-02-30" }), b: makeTask({ id: "b" }) } },
+    ],
+    [
+      "a task id that differs from its key",
+      { ...valid(), tasks: { a: makeTask({ id: "zzz" }), b: makeTask({ id: "b" }) } },
+    ],
+    [
+      "a column id with no task",
+      { ...valid(), columns: { todo: ["a", "ghost"], in_progress: [], done: ["b"] } },
+    ],
     ["a task in two columns", { ...valid(), columns: { todo: ["a"], in_progress: ["a"], done: ["b"] } }],
     ["a task in no column", { ...valid(), columns: { todo: ["a"], in_progress: [], done: [] } }],
   ])("rejects %s", (_name, value) => {
@@ -94,7 +109,7 @@ describe("saveBoard", () => {
   it("writes JSON and returns true", () => {
     const storage = new MemoryStorage();
     expect(saveBoard(storage, valid())).toBe(true);
-    expect(JSON.parse(storage.getItem(STORAGE_KEY)!)).toEqual(valid());
+    expect(JSON.parse(storage.getItem(STORAGE_KEY))).toEqual(valid());
   });
 
   it("returns false when the browser refuses the write", () => {
@@ -111,11 +126,13 @@ describe("saveBoard", () => {
 describe("makePersistentStore", () => {
   it("saves the board after changes", () => {
     const storage = new MemoryStorage();
-    const store = makePersistentStore(storage as unknown as Storage);
+    const store = makePersistentStore(storage);
     expect(storage.getItem(STORAGE_KEY)).toBeNull();
-    store.dispatch(addTask({ title: "New one", description: "", priority: "low", dueDate: null, labels: [] }));
-    const saved = parseBoard(JSON.parse(storage.getItem(STORAGE_KEY)!));
-    expect(Object.values(saved!.tasks).some((t) => t.title === "New one")).toBe(true);
+    store.dispatch(
+      addTask({ title: "New one", description: "", priority: "low", dueDate: null, labels: [] }),
+    );
+    const saved = parseBoard(JSON.parse(storage.getItem(STORAGE_KEY)));
+    expect(Object.values(saved.tasks).some((t) => t.title === "New one")).toBe(true);
   });
 
   it("raises a notice if saving fails", () => {
@@ -125,7 +142,7 @@ describe("makePersistentStore", () => {
         throw new Error("full");
       },
     };
-    const store = makePersistentStore(storage as unknown as Storage);
+    const store = makePersistentStore(storage);
     store.dispatch(addTask({ title: "x", description: "", priority: "low", dueDate: null, labels: [] }));
     expect(store.getState().ui.notice).toMatch(/could not be saved/);
   });
@@ -133,6 +150,46 @@ describe("makePersistentStore", () => {
   it("starts with a notice when the stored board is corrupt", () => {
     const storage = new MemoryStorage();
     storage.setItem(STORAGE_KEY, "garbage");
-    expect(makePersistentStore(storage as unknown as Storage).getState().ui.notice).toBe(CORRUPT_MESSAGE);
+    expect(makePersistentStore(storage).getState().ui.notice).toBe(CORRUPT_MESSAGE);
+  });
+});
+
+describe("checklists in saved data", () => {
+  const withChecklist = (checklist) => {
+    const board = JSON.parse(JSON.stringify(valid()));
+    board.tasks.a.checklist = checklist;
+    return board;
+  };
+
+  it("treats boards saved before checklists existed as having empty ones", () => {
+    const board = JSON.parse(JSON.stringify(valid()));
+    delete board.tasks.a.checklist;
+    expect(parseBoard(board).tasks.a.checklist).toEqual([]);
+  });
+
+  it("keeps a valid checklist", () => {
+    const items = [{ id: "c1", text: "Step", done: true }];
+    expect(parseBoard(withChecklist(items)).tasks.a.checklist).toEqual(items);
+  });
+
+  it.each([
+    ["not an array", "nope"],
+    ["an item without an id", [{ text: "x", done: false }]],
+    [
+      "duplicate ids",
+      [
+        { id: "1", text: "x", done: false },
+        { id: "1", text: "y", done: false },
+      ],
+    ],
+    ["blank text", [{ id: "1", text: "  ", done: false }]],
+    ["a non-boolean done", [{ id: "1", text: "x", done: "yes" }]],
+  ])("rejects %s", (_name, checklist) => {
+    expect(parseBoard(withChecklist(checklist))).toBeNull();
+  });
+
+  it("includes a checklist with progress in the sample board", () => {
+    const tasks = Object.values(sampleBoard().tasks);
+    expect(tasks.some((t) => t.checklist.some((i) => i.done) && t.checklist.some((i) => !i.done))).toBe(true);
   });
 });

@@ -1,26 +1,26 @@
 import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { COLUMN_TITLES, type ColumnId, type Task } from "../types";
+import { COLUMN_TITLES } from "../types";
 import { isOverdue } from "../store/selectors";
 import { TaskCard } from "./TaskCard";
 
-interface Props {
-  id: ColumnId;
-  tasks: Task[];
-  total: number;
-  filtering: boolean;
-  today: string;
-  onAdd: (column: ColumnId) => void;
-  onEdit: (task: Task) => void;
-  onDelete: (id: string) => void;
-  onMove: (id: string, column: ColumnId) => void;
-}
-
-export function Column({ id, tasks, total, filtering, today, onAdd, onEdit, onDelete, onMove }: Props) {
+export function Column({
+  id,
+  tasks,
+  total,
+  filtering,
+  today,
+  onAdd,
+  onEdit,
+  onDelete,
+  onMove,
+  onToggleItem,
+  onClearDone,
+}) {
   const { setNodeRef, isOver } = useDroppable({ id, data: { type: "column" } });
   const headingId = `column-${id}`;
 
-  let empty: string | null = null;
+  let empty = null;
   if (tasks.length === 0) {
     empty = filtering && total > 0 ? "No tasks match your filters." : "No tasks here yet.";
   }
@@ -42,14 +42,25 @@ export function Column({ id, tasks, total, filtering, today, onAdd, onEdit, onDe
             {filtering ? `${tasks.length} of ${total}` : total}
           </span>
         </h2>
-        <button
-          type="button"
-          onClick={() => onAdd(id)}
-          className="rounded border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600"
-          aria-label={`Add task to ${COLUMN_TITLES[id]}`}
-        >
-          + Add
-        </button>
+        <div className="flex items-center gap-1.5">
+          {id === "done" && total > 0 && (
+            <button
+              type="button"
+              onClick={onClearDone}
+              className="rounded px-2 py-1 text-xs font-medium text-slate-600 underline hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600"
+            >
+              Clear done
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => onAdd(id)}
+            className="rounded border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600"
+            aria-label={`Add task to ${COLUMN_TITLES[id]}`}
+          >
+            + Add
+          </button>
+        </div>
       </div>
 
       <div ref={setNodeRef} className="flex flex-1 flex-col gap-2">
@@ -63,6 +74,7 @@ export function Column({ id, tasks, total, filtering, today, onAdd, onEdit, onDe
               onEdit={onEdit}
               onDelete={onDelete}
               onMove={onMove}
+              onToggleItem={onToggleItem}
             />
           ))}
         </SortableContext>

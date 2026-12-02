@@ -3,6 +3,8 @@ import { makeStore } from "./index";
 import { clearFilters, setLabelFilter, setPriorityFilter, setSearch } from "./filtersSlice";
 import {
   isOverdue,
+  makeSelectSummary,
+  matchesFilters,
   selectAllLabels,
   selectIsFiltering,
   selectTotalByColumn,
@@ -22,13 +24,17 @@ function setup() {
   return makeStore({ board });
 }
 
-const titles = (state: ReturnType<ReturnType<typeof setup>["getState"]>) =>
+const titles = (state) =>
   Object.values(selectVisibleByColumn(state)).map((tasks) => tasks.map((t) => t.title));
 
 describe("selectors", () => {
   it("returns every task in board order when no filter is set", () => {
     const store = setup();
-    expect(titles(store.getState())).toEqual([["Fix login bug", "Write docs"], ["Refactor API"], ["Set up CI"]]);
+    expect(titles(store.getState())).toEqual([
+      ["Fix login bug", "Write docs"],
+      ["Refactor API"],
+      ["Set up CI"],
+    ]);
     expect(selectIsFiltering(store.getState())).toBe(false);
   });
 
@@ -100,6 +106,38 @@ describe("selectors", () => {
     it("is false for finished tasks and tasks without a due date", () => {
       expect(isOverdue(task, "done", "2026-06-01")).toBe(false);
       expect(isOverdue(makeTask({ id: "n", dueDate: null }), "todo", "2026-06-01")).toBe(false);
+    });
+  });
+});
+
+describe("search and summary with checklists", () => {
+  it("finds tasks by checklist item text", () => {
+    const task = makeTask({ id: "1", checklist: [{ id: "c", text: "Order pizza", done: false }] });
+    expect(matchesFilters(task, { search: "pizza", priority: "all", label: "all" })).toBe(true);
+    expect(matchesFilters(task, { search: "sushi", priority: "all", label: "all" })).toBe(false);
+  });
+
+  it("summarises totals, percent done and overdue tasks", () => {
+    const board = makeBoard({
+      todo: [makeTask({ id: "1", dueDate: "2026-01-01" }), makeTask({ id: "2", dueDate: "2026-12-31" })],
+      in_progress: [makeTask({ id: "3", dueDate: "2026-01-02" })],
+      done: [makeTask({ id: "4", dueDate: "2026-01-01" })],
+    });
+    expect(makeSelectSummary("2026-06-01")({ board })).toEqual({
+      total: 4,
+      done: 1,
+      overdue: 2,
+      percentDone: 25,
+    });
+  });
+
+  it("reports zero percent for an empty board", () => {
+    const board = makeBoard({});
+    expect(makeSelectSummary("2026-06-01")({ board })).toEqual({
+      total: 0,
+      done: 0,
+      overdue: 0,
+      percentDone: 0,
     });
   });
 });

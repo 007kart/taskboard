@@ -1,52 +1,44 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { PRIORITIES, type Task, type TaskInput } from "../types";
-import { LIMITS, validateTaskForm, type FormErrors, type TaskFormValues } from "../lib/validation";
-
-interface Props {
-  /** The task being edited; omit to create a new one. */
-  task?: Task;
-  columnTitle?: string;
-  onSubmit: (input: TaskInput) => void;
-  onCancel: () => void;
-}
+import { PRIORITIES } from "../types";
+import { LIMITS, validateTaskForm } from "../lib/validation";
 
 const input =
   "w-full rounded border border-slate-300 bg-white px-2 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600 aria-[invalid=true]:border-red-500";
 
-export function TaskForm({ task, columnTitle, onSubmit, onCancel }: Props) {
+export function TaskForm({ task, columnTitle, onSubmit, onCancel }) {
   const uid = useId();
-  const titleRef = useRef<HTMLInputElement>(null);
-  const [values, setValues] = useState<TaskFormValues>({
+  const titleRef = useRef(null);
+  const [values, setValues] = useState({
     title: task?.title ?? "",
     description: task?.description ?? "",
     priority: task?.priority ?? "medium",
     dueDate: task?.dueDate ?? "",
     labels: task?.labels.join(", ") ?? "",
+    checklist: task?.checklist.map((item) => item.text).join("\n") ?? "",
   });
-  const [errors, setErrors] = useState<FormErrors>({});
+  const [errors, setErrors] = useState({});
 
   useEffect(() => {
     titleRef.current?.focus();
   }, []);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
+    const onKey = (e) => {
       if (e.key === "Escape") onCancel();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [onCancel]);
 
-  const set = (key: keyof TaskFormValues) => (e: { target: { value: string } }) =>
-    setValues((v) => ({ ...v, [key]: e.target.value }));
+  const set = (key) => (e) => setValues((v) => ({ ...v, [key]: e.target.value }));
 
-  function handleSubmit(e: React.FormEvent) {
+  function handleSubmit(e) {
     e.preventDefault();
-    const result = validateTaskForm(values);
+    const result = validateTaskForm(values, task?.checklist ?? []);
     if (result.ok) onSubmit(result.input);
     else {
       setErrors(result.errors);
-      const first = (["title", "description", "priority", "dueDate", "labels"] as const).find(
+      const first = ["title", "description", "priority", "dueDate", "labels", "checklist"].find(
         (k) => result.errors[k],
       );
       if (first) document.getElementById(`${uid}-${first}`)?.focus();
@@ -55,13 +47,13 @@ export function TaskForm({ task, columnTitle, onSubmit, onCancel }: Props) {
 
   const heading = task ? "Edit task" : `New task${columnTitle ? ` in ${columnTitle}` : ""}`;
 
-  const error = (key: keyof TaskFormValues) =>
+  const error = (key) =>
     errors[key] ? (
       <p id={`${uid}-${key}-error`} className="mt-1 text-xs text-red-700">
         {errors[key]}
       </p>
     ) : null;
-  const describedBy = (key: keyof TaskFormValues) => (errors[key] ? `${uid}-${key}-error` : undefined);
+  const describedBy = (key) => (errors[key] ? `${uid}-${key}-error` : undefined);
 
   return (
     <div
@@ -168,6 +160,26 @@ export function TaskForm({ task, columnTitle, onSubmit, onCancel }: Props) {
               Separate labels with commas.
             </p>
             {error("labels")}
+          </div>
+
+          <div>
+            <label htmlFor={`${uid}-checklist`} className="mb-1 block text-sm font-medium">
+              Checklist
+            </label>
+            <textarea
+              id={`${uid}-checklist`}
+              rows={3}
+              className={input}
+              placeholder={"Write the draft\nGet it reviewed"}
+              value={values.checklist}
+              onChange={set("checklist")}
+              aria-invalid={!!errors.checklist}
+              aria-describedby={describedBy("checklist") ?? `${uid}-checklist-hint`}
+            />
+            <p id={`${uid}-checklist-hint`} className="mt-1 text-xs text-slate-500">
+              One item per line, up to {LIMITS.checklist}. Tick items off on the card.
+            </p>
+            {error("checklist")}
           </div>
 
           <div className="mt-2 flex justify-end gap-2">

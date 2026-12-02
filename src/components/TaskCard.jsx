@@ -1,31 +1,57 @@
 import { useState } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { COLUMN_IDS, COLUMN_TITLES, type ColumnId, type Task } from "../types";
+import { COLUMN_IDS, COLUMN_TITLES } from "../types";
 import { formatDueDate } from "../lib/date";
 import { PriorityBadge } from "./PriorityBadge";
-
-interface Props {
-  task: Task;
-  column: ColumnId;
-  overdue: boolean;
-  onEdit: (task: Task) => void;
-  onDelete: (id: string) => void;
-  onMove: (id: string, column: ColumnId) => void;
-}
 
 const button =
   "rounded border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600";
 
-export function TaskCardView({
-  task,
-  column,
-  overdue,
-  onEdit,
-  onDelete,
-  onMove,
-  dragHandle,
-}: Props & { dragHandle?: React.ReactNode }) {
+function Checklist({ task, onToggleItem }) {
+  const done = task.checklist.filter((item) => item.done).length;
+  const total = task.checklist.length;
+
+  return (
+    <div className="mt-2.5">
+      <div className="flex items-center gap-2">
+        <div
+          role="progressbar"
+          aria-label={`Checklist progress for "${task.title}"`}
+          aria-valuemin={0}
+          aria-valuemax={total}
+          aria-valuenow={done}
+          aria-valuetext={`${done} of ${total} done`}
+          className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200"
+        >
+          <div className="h-full bg-emerald-600" style={{ width: `${(done / total) * 100}%` }} />
+        </div>
+        <span className="text-xs text-slate-500">
+          {done}/{total}
+        </span>
+      </div>
+      <ul className="mt-1.5 space-y-1">
+        {task.checklist.map((item) => (
+          <li key={item.id}>
+            <label className="flex cursor-pointer items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="mt-0.5 h-4 w-4 accent-emerald-700"
+                checked={item.done}
+                onChange={() => onToggleItem(task.id, item.id)}
+              />
+              <span className={item.done ? "text-slate-400 line-through" : "text-slate-700"}>
+                {item.text}
+              </span>
+            </label>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export function TaskCardView({ task, column, overdue, onEdit, onDelete, onMove, onToggleItem, dragHandle }) {
   const [confirming, setConfirming] = useState(false);
   const index = COLUMN_IDS.indexOf(column);
   const previous = COLUMN_IDS[index - 1];
@@ -45,9 +71,7 @@ export function TaskCardView({
       </div>
 
       {task.description && (
-        <p className="mt-1.5 whitespace-pre-line break-words text-sm text-slate-600">
-          {task.description}
-        </p>
+        <p className="mt-1.5 whitespace-pre-line break-words text-sm text-slate-600">{task.description}</p>
       )}
 
       {(task.labels.length > 0 || task.dueDate) && (
@@ -58,15 +82,15 @@ export function TaskCardView({
             </span>
           ))}
           {task.dueDate && (
-            <span
-              className={`ml-auto text-xs ${overdue ? "font-semibold text-red-700" : "text-slate-500"}`}
-            >
+            <span className={`ml-auto text-xs ${overdue ? "font-semibold text-red-700" : "text-slate-500"}`}>
               {overdue ? "Overdue: " : "Due "}
               {formatDueDate(task.dueDate)}
             </span>
           )}
         </div>
       )}
+
+      {task.checklist.length > 0 && <Checklist task={task} onToggleItem={onToggleItem} />}
 
       <div className="mt-3 flex flex-wrap gap-1.5">
         {previous && (
@@ -126,7 +150,7 @@ export function TaskCardView({
   );
 }
 
-export function TaskCard(props: Props) {
+export function TaskCard(props) {
   const { task } = props;
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
     useSortable({ id: task.id, data: { type: "task" } });

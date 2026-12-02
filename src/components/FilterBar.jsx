@@ -1,4 +1,4 @@
-import { PRIORITIES, type Priority } from "../types";
+import { PRIORITIES } from "../types";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
 import { clearFilters, setLabelFilter, setPriorityFilter, setSearch } from "../store/filtersSlice";
 import { selectAllLabels, selectFilters, selectIsFiltering } from "../store/selectors";
@@ -6,7 +6,7 @@ import { selectAllLabels, selectFilters, selectIsFiltering } from "../store/sele
 const field =
   "rounded border border-slate-300 bg-white px-2 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600";
 
-export function FilterBar() {
+export function FilterBar({ searchRef }) {
   const dispatch = useAppDispatch();
   const filters = useAppSelector(selectFilters);
   const labels = useAppSelector(selectAllLabels);
@@ -22,6 +22,7 @@ export function FilterBar() {
       <label className="flex min-w-48 flex-1 flex-col gap-1 text-xs font-medium text-slate-600">
         Search
         <input
+          ref={searchRef}
           type="search"
           className={field}
           placeholder="Title, description or label"
@@ -35,7 +36,7 @@ export function FilterBar() {
         <select
           className={field}
           value={filters.priority}
-          onChange={(e) => dispatch(setPriorityFilter(e.target.value as Priority | "all"))}
+          onChange={(e) => dispatch(setPriorityFilter(e.target.value))}
         >
           <option value="all">All priorities</option>
           {PRIORITIES.map((p) => (

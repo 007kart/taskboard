@@ -1,19 +1,18 @@
-import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
-import type { FiltersState } from "../types";
+import { createSlice } from "@reduxjs/toolkit";
 
-export const initialFilters: FiltersState = { search: "", priority: "all", label: "all" };
+export const initialFilters = { search: "", priority: "all", label: "all" };
 
 const filtersSlice = createSlice({
   name: "filters",
   initialState: initialFilters,
   reducers: {
-    setSearch(state, action: PayloadAction<string>) {
+    setSearch(state, action) {
       state.search = action.payload;
     },
-    setPriorityFilter(state, action: PayloadAction<FiltersState["priority"]>) {
+    setPriorityFilter(state, action) {
       state.priority = action.payload;
     },
-    setLabelFilter(state, action: PayloadAction<string>) {
+    setLabelFilter(state, action) {
       state.label = action.payload;
     },
     clearFilters() {

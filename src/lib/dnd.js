@@ -1,17 +1,11 @@
-import { COLUMN_IDS, type BoardState, type ColumnId } from "../types";
+import { COLUMN_IDS } from "../types";
 
-export interface DropTarget {
-  toColumn: ColumnId;
-  /** Insert before this task id; null appends to the end of the column. */
-  beforeId: string | null;
-}
-
-export function findColumn(columns: BoardState["columns"], taskId: string): ColumnId | null {
+export function findColumn(columns, taskId) {
   return COLUMN_IDS.find((c) => columns[c].includes(taskId)) ?? null;
 }
 
-export function isColumnId(value: string): value is ColumnId {
-  return (COLUMN_IDS as readonly string[]).includes(value);
+export function isColumnId(value) {
+  return COLUMN_IDS.includes(value);
 }
 
 /**
@@ -20,11 +14,7 @@ export function isColumnId(value: string): value is ColumnId {
  * Dropping a card lower down in its own column places it after the target,
  * which matches how sortable lists behave.
  */
-export function resolveDrop(
-  columns: BoardState["columns"],
-  activeId: string,
-  overId: string,
-): DropTarget | null {
+export function resolveDrop(columns, activeId, overId) {
   const fromColumn = findColumn(columns, activeId);
   if (!fromColumn || activeId === overId) return null;
 
